@@ -1,0 +1,34 @@
+# Python
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime caches (TTS wavs, downloaded ASR models)
+backend/cache/
+
+# Local deployment config / secrets (TLS keys etc.)
+deploy/.env
+deploy/tls/
+*.pem
+*.key
+
+# VOICEVOX engine binaries (downloaded by install_lxc.sh)
+voicevox_engine/
+vendor/
+
+# Node
+frontend/node_modules/
+node_modules/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log

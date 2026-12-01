@@ -1,0 +1,22 @@
+[Unit]
+Description=JP Pronunciation Trainer API (FastAPI, port 8000)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP_DIR__/backend
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+ExecStart=__APP_DIR__/deploy/run_api.sh
+Restart=on-failure
+RestartSec=3
+# ASR model + numpy need some headroom
+MemoryMax=4G
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

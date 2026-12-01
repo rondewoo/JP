@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Pitch Accent Trainer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c2410c'/%3E%3Cpath d='M6 22 L13 10 L19 10 L26 20' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">高低</span>
+      <span class="brand-name" data-i18n="appName">Pitch Accent Trainer</span>
+    </div>
+    <div class="top-actions">
+      <span id="statusPill" class="pill pill-muted" title="">…</span>
+      <div class="seg" role="group" aria-label="Language">
+        <button type="button" data-lang="en" class="seg-btn">EN</button>
+        <button type="button" data-lang="de" class="seg-btn">DE</button>
+      </div>
+      <button type="button" id="settingsBtn" class="icon-btn" aria-expanded="false" aria-controls="settings" title="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66a.49.49 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65a7.3 7.3 0 0 0 1.69-.98l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section id="settings" class="settings" hidden>
+    <div class="settings-inner">
+      <label class="field">
+        <span data-i18n="apiUrl">Backend API URL</span>
+        <div class="row">
+          <input id="apiUrl" type="url" spellcheck="false" autocomplete="off">
+          <button type="button" id="apiSave" class="btn" data-i18n="save">Save</button>
+          <button type="button" id="apiReset" class="btn btn-ghost" data-i18n="reset">Reset</button>
+        </div>
+      </label>
+      <fieldset class="field">
+        <legend data-i18n="audioQuality">Audio quality</legend>
+        <label class="radio"><input type="radio" name="quality" value="opus"> <span data-i18n="qOpus">Data Saver (Opus 24 kbps)</span> <small class="muted">~10 KB/clip</small></label>
+        <label class="radio"><input type="radio" name="quality" value="wav"> <span data-i18n="qWav">Standard (16 kHz Mono WAV)</span> <small class="muted">~32 KB/s</small></label>
+      </fieldset>
+      <div id="serverInfo" class="server-info muted"></div>
+    </div>
+  </section>
+
+  <div id="secureBanner" class="banner" hidden></div>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <nav id="categoryTabs" class="tabs" role="tablist"></nav>
+      <p id="categoryDesc" class="muted small"></p>
+      <ul id="pairList" class="pair-list"></ul>
+      <form id="customForm" class="custom">
+        <h3 data-i18n="ownWord">Practice your own word</h3>
+        <input id="customText" type="text" lang="ja" placeholder="例: 先生, ありがとう" maxlength="32" autocomplete="off">
+        <div class="row">
+          <label class="small"><span data-i18n="accent">Accent</span>
+            <select id="customAccent"><option value="" data-i18n="auto">auto</option></select>
+          </label>
+          <button type="submit" class="btn" data-i18n="use">Use</button>
+        </div>
+      </form>
+    </aside>
+
+    <section class="practice">
+      <div id="wordCards" class="word-cards"></div>
+
+      <article id="targetCard" class="card target-card">
+        <div class="target-head">
+          <div>
+            <div id="targetText" class="target-text" lang="ja">—</div>
+            <div id="targetMeta" class="muted"></div>
+          </div>
+          <div id="targetPattern" class="target-pattern" aria-hidden="true"></div>
+        </div>
+        <div class="controls">
+          <button type="button" id="listenBtn" class="btn btn-lg">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+            <span data-i18n="listen">Listen</span>
+          </button>
+          <button type="button" id="slowBtn" class="btn btn-lg btn-ghost" data-i18n="slow">Slow</button>
+          <button type="button" id="recordBtn" class="btn btn-lg btn-rec">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span id="recordLabel" data-i18n="record">Record</span>
+          </button>
+          <span id="recTimer" class="rec-timer muted" aria-live="polite"></span>
+        </div>
+        <p id="ttsEngine" class="muted small"></p>
+      </article>
+
+      <article id="resultCard" class="card result-card" hidden>
+        <div class="result-top">
+          <div class="score-ring" id="scoreRing" style="--p:0">
+            <span id="scoreValue">–</span>
+          </div>
+          <div class="subscores">
+            <div><span data-i18n="pitch">Pitch</span><meter id="mPitch" min="0" max="100" low="60" high="85" optimum="100"></meter><b id="vPitch">–</b></div>
+            <div><span data-i18n="kana">Kana</span><meter id="mKana" min="0" max="100" low="60" high="85" optimum="100"></meter><b id="vKana">–</b></div>
+            <div><span data-i18n="length">Length</span><meter id="mDur" min="0" max="100" low="60" high="85" optimum="100"></meter><b id="vDur">–</b></div>
+          </div>
+        </div>
+        <div id="heard" class="heard"></div>
+        <div class="chart-wrap">
+          <canvas id="pitchCanvas" height="220" aria-label="Pitch chart"></canvas>
+          <div class="legend small">
+            <span><i class="lg-dash"></i><span data-i18n="targetPitch">Target pitch</span></span>
+            <span><i class="lg-good"></i><span data-i18n="yourPitchGood">Your pitch (ok)</span></span>
+            <span><i class="lg-bad"></i><span data-i18n="yourPitchBad">Your pitch (off)</span></span>
+          </div>
+        </div>
+        <ul id="feedback" class="feedback"></ul>
+        <div class="row small muted result-foot">
+          <button type="button" id="playMine" class="btn btn-ghost btn-sm" data-i18n="playMine">▶ My recording</button>
+          <span id="uploadInfo"></span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="foot muted small" data-i18n="footer">100 % local · deterministic acoustic scoring · no cloud, no LLM</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

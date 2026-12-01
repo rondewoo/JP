@@ -1,0 +1,21 @@
+# Web API
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+httpx>=0.27
+
+# Numerics / acoustics
+numpy>=1.26
+praat-parselmouth>=0.4.4
+
+# Japanese front-end: morae, accent, fallback TTS.
+# pyopenjtalk-plus is a maintained fork of pyopenjtalk with prebuilt wheels
+# (macOS arm64/x86_64, manylinux x86_64) and a bundled dictionary; it is
+# imported as `pyopenjtalk`.
+pyopenjtalk-plus>=0.4.1
+
+# Local ASR (CTranslate2, CPU int8)
+faster-whisper>=1.1
+
+# Tests
+pytest>=8

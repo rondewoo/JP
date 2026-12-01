@@ -1,0 +1,590 @@
+{
+  "version": 1,
+  "description": "Minimal pairs for Tokyo-standard pitch accent and mora length. accent: 0=heiban, 1=atamadaka, n=odaka (drop after the n-th mora). particle: 'が' = always attach (needed to distinguish heiban vs. odaka), 'auto' = only for odaka words, 'none' = never.",
+  "categories": [
+    {
+      "id": "pitch",
+      "title": {
+        "en": "Pitch accent",
+        "de": "Tonhöhenakzent"
+      },
+      "description": {
+        "en": "Same kana, different pitch. Say each word with が so the drop after odaka words is audible.",
+        "de": "Gleiche Kana, andere Tonhöhe. Sprich jedes Wort mit が, damit der Abfall nach Odaka-Wörtern hörbar ist."
+      },
+      "pairs": [
+        {
+          "id": "hashi",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "箸",
+              "reading": "はし",
+              "accent": 1,
+              "meaning": {
+                "en": "chopsticks",
+                "de": "Essstäbchen"
+              }
+            },
+            {
+              "surface": "橋",
+              "reading": "はし",
+              "accent": 2,
+              "meaning": {
+                "en": "bridge",
+                "de": "Brücke"
+              }
+            },
+            {
+              "surface": "端",
+              "reading": "はし",
+              "accent": 0,
+              "meaning": {
+                "en": "edge",
+                "de": "Rand"
+              }
+            }
+          ],
+          "note": {
+            "en": "The classic triple: HL / LH(L) / LH(H).",
+            "de": "Das klassische Trio: HT / TH(T) / TH(H)."
+          }
+        },
+        {
+          "id": "ame",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "雨",
+              "reading": "あめ",
+              "accent": 1,
+              "meaning": {
+                "en": "rain",
+                "de": "Regen"
+              }
+            },
+            {
+              "surface": "飴",
+              "reading": "あめ",
+              "accent": 0,
+              "meaning": {
+                "en": "candy",
+                "de": "Bonbon"
+              }
+            }
+          ]
+        },
+        {
+          "id": "kaki",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "牡蠣",
+              "reading": "かき",
+              "accent": 1,
+              "meaning": {
+                "en": "oyster",
+                "de": "Auster"
+              }
+            },
+            {
+              "surface": "柿",
+              "reading": "かき",
+              "accent": 0,
+              "meaning": {
+                "en": "persimmon",
+                "de": "Kakifrucht"
+              }
+            }
+          ]
+        },
+        {
+          "id": "kami",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "神",
+              "reading": "かみ",
+              "accent": 1,
+              "meaning": {
+                "en": "god",
+                "de": "Gott"
+              }
+            },
+            {
+              "surface": "紙",
+              "reading": "かみ",
+              "accent": 2,
+              "meaning": {
+                "en": "paper",
+                "de": "Papier"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hana",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "鼻",
+              "reading": "はな",
+              "accent": 0,
+              "meaning": {
+                "en": "nose",
+                "de": "Nase"
+              }
+            },
+            {
+              "surface": "花",
+              "reading": "はな",
+              "accent": 2,
+              "meaning": {
+                "en": "flower",
+                "de": "Blume"
+              }
+            }
+          ],
+          "note": {
+            "en": "Identical in isolation — only the particle reveals the difference.",
+            "de": "Allein gesprochen identisch — erst die Partikel zeigt den Unterschied."
+          }
+        },
+        {
+          "id": "sake",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "鮭",
+              "reading": "さけ",
+              "accent": 1,
+              "meaning": {
+                "en": "salmon",
+                "de": "Lachs"
+              }
+            },
+            {
+              "surface": "酒",
+              "reading": "さけ",
+              "accent": 0,
+              "meaning": {
+                "en": "sake / alcohol",
+                "de": "Reiswein / Alkohol"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ima",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "今",
+              "reading": "いま",
+              "accent": 1,
+              "meaning": {
+                "en": "now",
+                "de": "jetzt"
+              }
+            },
+            {
+              "surface": "居間",
+              "reading": "いま",
+              "accent": 2,
+              "meaning": {
+                "en": "living room",
+                "de": "Wohnzimmer"
+              }
+            }
+          ]
+        },
+        {
+          "id": "aki",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "秋",
+              "reading": "あき",
+              "accent": 1,
+              "meaning": {
+                "en": "autumn",
+                "de": "Herbst"
+              }
+            },
+            {
+              "surface": "空き",
+              "reading": "あき",
+              "accent": 0,
+              "meaning": {
+                "en": "vacancy",
+                "de": "freier Platz"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ichi",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "位置",
+              "reading": "いち",
+              "accent": 1,
+              "meaning": {
+                "en": "position",
+                "de": "Position"
+              }
+            },
+            {
+              "surface": "一",
+              "reading": "いち",
+              "accent": 2,
+              "meaning": {
+                "en": "one",
+                "de": "eins"
+              }
+            }
+          ]
+        },
+        {
+          "id": "nihon",
+          "particle": "が",
+          "words": [
+            {
+              "surface": "二本",
+              "reading": "にほん",
+              "accent": 1,
+              "meaning": {
+                "en": "two (long things)",
+                "de": "zwei (lange Dinge)"
+              }
+            },
+            {
+              "surface": "日本",
+              "reading": "にほん",
+              "accent": 2,
+              "meaning": {
+                "en": "Japan",
+                "de": "Japan"
+              }
+            }
+          ]
+        },
+        {
+          "id": "kiru",
+          "particle": "none",
+          "words": [
+            {
+              "surface": "切る",
+              "reading": "きる",
+              "accent": 1,
+              "meaning": {
+                "en": "to cut",
+                "de": "schneiden"
+              }
+            },
+            {
+              "surface": "着る",
+              "reading": "きる",
+              "accent": 0,
+              "meaning": {
+                "en": "to wear",
+                "de": "anziehen"
+              }
+            }
+          ]
+        },
+        {
+          "id": "kaeru",
+          "particle": "none",
+          "words": [
+            {
+              "surface": "帰る",
+              "reading": "かえる",
+              "accent": 1,
+              "meaning": {
+                "en": "to return home",
+                "de": "heimkehren"
+              }
+            },
+            {
+              "surface": "変える",
+              "reading": "かえる",
+              "accent": 0,
+              "meaning": {
+                "en": "to change",
+                "de": "ändern"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "long",
+      "title": {
+        "en": "Long vowels",
+        "de": "Lange Vokale"
+      },
+      "description": {
+        "en": "A long vowel is a full extra mora (one more beat).",
+        "de": "Ein langer Vokal ist eine ganze zusätzliche More (ein Schlag mehr)."
+      },
+      "pairs": [
+        {
+          "id": "obasan",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "おばさん",
+              "reading": "おばさん",
+              "accent": 0,
+              "meaning": {
+                "en": "aunt",
+                "de": "Tante"
+              }
+            },
+            {
+              "surface": "おばあさん",
+              "reading": "おばあさん",
+              "accent": 2,
+              "meaning": {
+                "en": "grandmother",
+                "de": "Großmutter"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ojisan",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "おじさん",
+              "reading": "おじさん",
+              "accent": 0,
+              "meaning": {
+                "en": "uncle",
+                "de": "Onkel"
+              }
+            },
+            {
+              "surface": "おじいさん",
+              "reading": "おじいさん",
+              "accent": 2,
+              "meaning": {
+                "en": "grandfather",
+                "de": "Großvater"
+              }
+            }
+          ]
+        },
+        {
+          "id": "biru",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "ビル",
+              "reading": "びる",
+              "accent": 1,
+              "meaning": {
+                "en": "building",
+                "de": "Gebäude"
+              }
+            },
+            {
+              "surface": "ビール",
+              "reading": "びーる",
+              "accent": 1,
+              "meaning": {
+                "en": "beer",
+                "de": "Bier"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shujin",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "主人",
+              "reading": "しゅじん",
+              "accent": 1,
+              "meaning": {
+                "en": "husband / master",
+                "de": "Ehemann / Herr"
+              }
+            },
+            {
+              "surface": "囚人",
+              "reading": "しゅうじん",
+              "accent": 0,
+              "meaning": {
+                "en": "prisoner",
+                "de": "Gefangener"
+              }
+            }
+          ]
+        },
+        {
+          "id": "yuki",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "雪",
+              "reading": "ゆき",
+              "accent": 2,
+              "meaning": {
+                "en": "snow",
+                "de": "Schnee"
+              }
+            },
+            {
+              "surface": "勇気",
+              "reading": "ゆうき",
+              "accent": 1,
+              "meaning": {
+                "en": "courage",
+                "de": "Mut"
+              }
+            }
+          ]
+        },
+        {
+          "id": "koko",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "ここ",
+              "reading": "ここ",
+              "accent": 0,
+              "meaning": {
+                "en": "here",
+                "de": "hier"
+              }
+            },
+            {
+              "surface": "高校",
+              "reading": "こうこう",
+              "accent": 0,
+              "meaning": {
+                "en": "high school",
+                "de": "Oberschule"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sokuon",
+      "title": {
+        "en": "Small っ (geminates)",
+        "de": "Kleines っ (Doppelkonsonanten)"
+      },
+      "description": {
+        "en": "っ is a silent beat: hold the closure for one full mora.",
+        "de": "っ ist ein stiller Schlag: halte den Verschluss eine ganze More lang."
+      },
+      "pairs": [
+        {
+          "id": "kitte",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "来て",
+              "reading": "きて",
+              "accent": 1,
+              "meaning": {
+                "en": "come (te-form)",
+                "de": "komm (te-Form)"
+              }
+            },
+            {
+              "surface": "切手",
+              "reading": "きって",
+              "accent": 0,
+              "meaning": {
+                "en": "postage stamp",
+                "de": "Briefmarke"
+              }
+            }
+          ]
+        },
+        {
+          "id": "saka",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "坂",
+              "reading": "さか",
+              "accent": 2,
+              "meaning": {
+                "en": "slope",
+                "de": "Abhang"
+              }
+            },
+            {
+              "surface": "作家",
+              "reading": "さっか",
+              "accent": 0,
+              "meaning": {
+                "en": "author",
+                "de": "Schriftsteller"
+              }
+            }
+          ]
+        },
+        {
+          "id": "oto",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "音",
+              "reading": "おと",
+              "accent": 2,
+              "meaning": {
+                "en": "sound",
+                "de": "Klang"
+              }
+            },
+            {
+              "surface": "夫",
+              "reading": "おっと",
+              "accent": 0,
+              "meaning": {
+                "en": "husband",
+                "de": "Ehemann"
+              }
+            }
+          ]
+        },
+        {
+          "id": "kako",
+          "particle": "auto",
+          "words": [
+            {
+              "surface": "過去",
+              "reading": "かこ",
+              "accent": 1,
+              "meaning": {
+                "en": "the past",
+                "de": "Vergangenheit"
+              }
+            },
+            {
+              "surface": "括弧",
+              "reading": "かっこ",
+              "accent": 1,
+              "meaning": {
+                "en": "brackets",
+                "de": "Klammern"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
