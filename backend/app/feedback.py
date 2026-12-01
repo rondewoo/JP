@@ -26,7 +26,9 @@ def _pattern_str(p: list[str]) -> str:
 
 
 def build_feedback(*, audio: dict, target, morae: list, detected: dict | None,
-                   kana: dict | None, scores: dict) -> list[dict]:
+                   kana: dict | None, scores: dict, final: bool = True) -> list[dict]:
+    """`final=False` (kana check still running): no praise yet, since it
+    would claim the kana are right before they were checked."""
     fb: list[dict] = []
 
     # ---- recording quality -------------------------------------------------
@@ -150,7 +152,7 @@ def build_feedback(*, audio: dict, target, morae: list, detected: dict | None,
 
     # ---- praise --------------------------------------------------------------
     ov = scores.get("overall")
-    if ov is not None and not any(f["severity"] == "error" for f in fb):
+    if final and ov is not None and not any(f["severity"] == "error" for f in fb):
         if ov >= 85:
             fb.append(item("great", "good",
                            f"Great! Pitch pattern {TYPE_NAMES[t_type][0]} [{_pattern_str(target.pattern)}] and kana sound right.",

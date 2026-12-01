@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 
-from .config import ASR_ENABLED, ASR_MODEL, ASR_THREADS, MODEL_CACHE_DIR
+from .config import ASR_ENABLED, ASR_MODEL, ASR_THREADS, ASR_WINDOW, MODEL_CACHE_DIR
 from .target import kana_reading, normalize_long_vowels, split_morae
 
 log = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ HALLUCINATIONS = ("ご視聴ありがとうございました", "ご清聴あり
 
 
 def status() -> dict:
-    return {"model": ASR_MODEL, **_state}
+    return {"model": ASR_MODEL, "window_s": ASR_WINDOW, "threads": ASR_THREADS, **_state}
 
 
 def _model_dir() -> str:
@@ -71,6 +71,36 @@ def preload_in_background() -> None:
         threading.Thread(target=load_model, name="asr-preload", daemon=True).start()
 
 
+def _collapse_repeats(text: str) -> str:
+    """Short encoder windows occasionally make Whisper emit the transcript
+    twice ("先生先生"); collapse an exact whole-string repetition. Only used
+    as an alternative hypothesis in compare_kana, because real words can be
+    reduplicated (ここ, いろいろ)."""
+    n = len(text)
+    for k in range(2, n // 2 + 1):  # units of ≥ 2 chars: こ→ここ is a real error, not an artifact
+        if n % k == 0 and n // k > 1 and text[:k] * (n // k) == text:
+            return text[:k]
+    return text
+
+
+def _transcribe_windowed(model, audio: np.ndarray, window_s: float) -> str:
+    """Encode only a `window_s` mel window instead of Whisper's fixed 30 s,
+    then decode with the standard ja/transcribe/notimestamps prompt."""
+    import ctranslate2
+
+    tok = model.hf_tokenizer
+    frames = int(window_s * 100)
+    feat = model.feature_extractor(audio, padding=0)
+    feat = np.pad(feat, ((0, 0), (0, max(0, frames - feat.shape[1]))))[:, :frames]
+    enc = model.model.encode(ctranslate2.StorageView.from_array(np.ascontiguousarray(feat[None], dtype=np.float32)),
+                             to_cpu=False)
+    prompt = [tok.token_to_id(t) for t in ("<|startoftranscript|>", "<|ja|>", "<|transcribe|>", "<|notimestamps|>")]
+    max_len = min(224, len(prompt) + 8 + int(len(audio) / 16000 * 15))
+    res = model.model.generate(enc, [prompt], beam_size=5, max_length=max_len, suppress_blank=True)
+    eot = tok.token_to_id("<|endoftext|>")
+    return tok.decode([i for i in res[0].sequences_ids[0] if i < eot]).strip()
+
+
 def transcribe(x16k: np.ndarray) -> str | None:
     model = load_model()
     if model is None:
@@ -80,12 +110,15 @@ def transcribe(x16k: np.ndarray) -> str | None:
     pad = np.zeros(int(0.3 * 16000), dtype=np.float32)
     audio = np.concatenate([pad, audio, pad])
     with _run_lock:
-        segments, _info = model.transcribe(
-            audio, language="ja", task="transcribe", beam_size=5,
-            condition_on_previous_text=False, without_timestamps=True,
-            vad_filter=False, chunk_length=15, temperature=0.0,
-        )
-        text = "".join(s.text for s in segments).strip()
+        if ASR_WINDOW < 30 and len(audio) / 16000 <= ASR_WINDOW - 0.5:
+            text = _transcribe_windowed(model, audio, ASR_WINDOW)
+        else:
+            segments, _info = model.transcribe(
+                audio, language="ja", task="transcribe", beam_size=5,
+                condition_on_previous_text=False, without_timestamps=True,
+                vad_filter=False, chunk_length=15, temperature=0.0,
+            )
+            text = "".join(s.text for s in segments).strip()
     for h in HALLUCINATIONS:
         if h in text:
             return ""
@@ -122,6 +155,18 @@ def _align(a: list[str], b: list[str]) -> list[tuple[str, str | None, str | None
 
 
 def compare_kana(target_kana: list[str], hypothesis: str, particle: bool = False) -> dict:
+    """Compare the transcript with the target; if the transcript is an exact
+    repetition (ASR artifact), the collapsed form is tried as well."""
+    best = _compare_kana(target_kana, hypothesis, particle)
+    collapsed = _collapse_repeats(hypothesis or "")
+    if collapsed != hypothesis:
+        alt = _compare_kana(target_kana, collapsed, particle)
+        if alt["score"] > best["score"]:
+            best = alt
+    return best
+
+
+def _compare_kana(target_kana: list[str], hypothesis: str, particle: bool = False) -> dict:
     tgt = normalize_long_vowels(list(target_kana))
     hyp_reading = kana_reading(hypothesis) if hypothesis else ""
     hyp = normalize_long_vowels(split_morae(hyp_reading))

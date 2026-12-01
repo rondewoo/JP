@@ -144,6 +144,11 @@ def test_compare_kana_errors():
     r = asr.compare_kana([m.kana for m in build_target("切手", 0, "きって").morae], "来て")
     assert [e["type"] for e in r["errors"]] == ["sokuon_missing"]
     assert asr.compare_kana(tgt, "おばあさん")["match"]
+    # repetition artifact is collapsed only when that matches the target better
+    assert asr.compare_kana(tgt, "おばあさんおばあさん")["match"]
+    koko = [m.kana for m in build_target("ここ", 0).morae]
+    assert asr.compare_kana(koko, "ここ")["match"]
+    assert not asr.compare_kana([m.kana for m in build_target("こ", 1, "こ", None).morae], "ここ")["match"]
 
 
 # ----------------------------------------------------------------------------
@@ -244,6 +249,40 @@ def test_asr_kana_check():
     assert r["kana"] is not None, r["asr_status"]
     assert "long_vowel_missing" in [e["type"] for e in r["kana"]["errors"]]
     assert any(f["code"] == "long_vowel_missing" for f in r["feedback"])
+
+
+@pytest.mark.skipif(not (asr_model_cached() or os.environ.get("JP_TEST_ASR") == "1"),
+                    reason="Whisper model not cached (run deploy/install_mac.sh)")
+def test_api_fast_mode_two_phase():
+    """mode=fast: pitch result first (kana pending), final result via job."""
+    from fastapi.testclient import TestClient
+
+    os.environ["JP_ASR_PRELOAD"] = "0"
+    from app.main import app
+
+    x, sr = pyopenjtalk.tts("おばさん")
+    wav = float_to_wav(resample(np.asarray(x) / 32768.0, sr, SR), SR)
+    with TestClient(app) as c:
+        r = c.post("/api/score", files={"audio": ("r.wav", wav, "audio/wav")},
+                   data={"text": "おばあさん", "accent": "2", "mode": "fast"})
+        first = r.json()
+        assert r.status_code == 200 and first["kana_pending"] and first["job"]
+        assert first["scores"]["pitch"] is not None and first["scores"]["kana"] is None
+        assert first["scores"]["overall"] is None
+        assert not any(f["code"] in ("great", "good") for f in first["feedback"])
+        assert "asr" not in first["timings"] and "decode" in first["timings"]
+
+        final = c.get(f"/api/score/{first['job']}").json()
+        assert not final["kana_pending"] and final["kana"] is not None
+        assert "long_vowel_missing" in [e["type"] for e in final["kana"]["errors"]]
+        assert final["scores"]["overall"] is not None and final["timings"]["asr"] > 0
+        assert c.get(f"/api/score/{first['job']}").status_code == 200   # retry-safe
+        assert c.get("/api/score/doesnotexist").status_code == 404
+
+        # asr disabled -> nothing pending even in fast mode
+        r = c.post("/api/score", files={"audio": ("r.wav", wav, "audio/wav")},
+                   data={"text": "おばあさん", "accent": "2", "mode": "fast", "asr": "false"}).json()
+        assert not r["kana_pending"] and "job" not in r
 
 
 # ----------------------------------------------------------------------------

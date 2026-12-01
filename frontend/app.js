@@ -30,7 +30,7 @@
       insecure: "The microphone only works on HTTPS or localhost. Open the app through its Pangolin https:// hostname (or another TLS proxy) or via localhost.",
       micDenied: "Microphone access was denied.", micError: "Could not start recording: ",
       requestFailed: "Request failed: ", noAccentSel: "auto", saySay: "Say:",
-      engine: "Reference voice", uploaded: "Uploaded", dataSaverFallback: "Opus not supported by this browser — using WAV.",
+      engine: "Reference voice", uploaded: "Uploaded", checkingKana: "Checking kana…", dataSaverFallback: "Opus not supported by this browser — using WAV.",
     },
     de: {
       appName: "Tonhöhenakzent-Trainer", apiUrl: "Backend-API-URL", save: "Speichern", reset: "Zurücksetzen",
@@ -47,7 +47,7 @@
       insecure: "Das Mikrofon funktioniert nur über HTTPS oder localhost. Öffne die App über ihren Pangolin-https://-Hostnamen (oder einen anderen TLS-Proxy) oder über localhost.",
       micDenied: "Der Mikrofonzugriff wurde verweigert.", micError: "Aufnahme konnte nicht starten: ",
       requestFailed: "Anfrage fehlgeschlagen: ", noAccentSel: "auto", saySay: "Sprich:",
-      engine: "Referenzstimme", uploaded: "Hochgeladen", dataSaverFallback: "Opus wird von diesem Browser nicht unterstützt — nutze WAV.",
+      engine: "Referenzstimme", uploaded: "Hochgeladen", checkingKana: "Prüfe Kana…", dataSaverFallback: "Opus wird von diesem Browser nicht unterstützt — nutze WAV.",
     },
   };
 
@@ -58,7 +58,7 @@
     quality: store.get("quality", "opus"),
     data: null, category: null, pair: null, wordIdx: 0,
     target: null,      // {text, accent, reading, particle, meaning?}
-    recording: null, busy: false, lastResult: null, lastBlobUrl: null,
+    recording: null, lastResult: null, lastBlobUrl: null, scoreSeq: 0,
     health: null, ttsCache: new Map(),
   };
   const t = (k) => (I18N[state.lang][k] ?? I18N.en[k] ?? k);
@@ -442,15 +442,35 @@
     if (tg.accent !== null && tg.accent !== undefined) fd.append("accent", String(tg.accent));
     if (tg.reading) fd.append("reading", tg.reading);
     fd.append("particle", tg.particle ?? "auto");
+    fd.append("mode", "fast"); // pitch result now, kana check follows
+    const seq = ++state.scoreSeq;
+    const t0 = performance.now();
+    const show = (res) => {
+      if (seq !== state.scoreSeq) return; // a newer recording superseded this one
+      res._uploadBytes = blob.size; res._uploadType = blob.type;
+      res._clientMs = performance.now() - t0;
+      state.lastResult = res;
+      renderResult(res);
+    };
     try {
       const r = await fetch(api("/api/score"), { method: "POST", body: fd });
       if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-      const res = await r.json();
-      res._uploadBytes = blob.size; res._uploadType = blob.type;
-      state.lastResult = res;
-      renderResult(res);
-    } catch (e) { toast(t("requestFailed") + e.message); }
-    finally { setRecordUI("idle"); }
+      const first = await r.json();
+      show(first);
+      setRecordUI("idle"); // can record again while the kana check runs
+      if (first.kana_pending && first.job) {
+        for (let i = 0; i < 6; i++) { // each request waits up to 30 s server-side
+          const f = await fetch(api(`/api/score/${first.job}?wait=30`));
+          if (f.status === 202) continue;
+          if (!f.ok) throw new Error(`${f.status} ${await f.text()}`);
+          const final = await f.json();
+          final.upload = first.upload;
+          show(final);
+          break;
+        }
+      }
+    } catch (e) { if (seq === state.scoreSeq) toast(t("requestFailed") + e.message); }
+    finally { if (seq === state.scoreSeq && !state.recording) setRecordUI("idle"); }
   }
 
   // ------------------------------------------------------------------ results
@@ -464,11 +484,15 @@
     const ring = $("#scoreRing");
     ring.style.setProperty("--p", ov ?? 0);
     ring.style.setProperty("--c", ov == null ? "var(--muted)" : ov >= 80 ? "var(--good)" : ov >= 60 ? "var(--warn)" : "var(--bad)");
-    $("#scoreValue").textContent = ov == null ? "–" : Math.round(ov);
+    $("#scoreValue").textContent = res.kana_pending ? "…" : ov == null ? "–" : Math.round(ov);
+    ring.classList.toggle("pending", !!res.kana_pending);
     setMeter("#mPitch", "#vPitch", s.pitch); setMeter("#mKana", "#vKana", s.kana); setMeter("#mDur", "#vDur", s.duration);
+    if (res.kana_pending) $("#vKana").textContent = "…";
 
     const heard = $("#heard"); heard.replaceChildren();
-    if (res.kana) {
+    if (res.kana_pending) {
+      heard.append(el("span", { class: "muted", text: t("checkingKana") }));
+    } else if (res.kana) {
       heard.append(el("span", { class: "muted", text: t("heard") + ": " }),
         el("span", { class: "jp", lang: "ja", text: res.kana.heard_text || "—" }),
         el("span", { class: "muted", lang: "ja", text: res.kana.heard_kana ? ` (${toHira(res.kana.heard_kana)} · ${romaji(res.kana.heard_kana)})` : "" }));
@@ -487,7 +511,11 @@
     for (const f of res.feedback) fb.append(el("li", { class: f.severity, text: f[state.lang] || f.en }));
 
     const kb = (res._uploadBytes / 1024).toFixed(1);
-    $("#uploadInfo").textContent = `${t("uploaded")} ${kb} KB (${res._uploadType || "?"}) · ${res.timings.total.toFixed(2)} s`;
+    const tm = res.timings || {};
+    const parts = [["decode", tm.decode], ["pitch", (tm.features || 0) + (tm.align || 0)], ["asr", tm.asr]]
+      .filter(([, v]) => v != null).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ");
+    $("#uploadInfo").textContent = `${t("uploaded")} ${kb} KB (${res._uploadType || "?"}) · ${parts} · ${(res._clientMs / 1000).toFixed(2)} s`;
+    $("#uploadInfo").title = "server timings (s) · total round trip incl. network";
     drawChart(res);
   }
 

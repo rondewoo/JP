@@ -36,6 +36,11 @@ def _available_cpus() -> int:
 
 ASR_THREADS = int(os.environ.get("JP_ASR_THREADS", "0")) or max(1, min(8, _available_cpus()))
 
+# Whisper always encodes a fixed window; the stock 30 s means a 2 s clip pays
+# for 28 s of silence. 15 s halves ASR time with equivalent transcripts in
+# testing (10–12 s caused repetitions/misreads). 30 = stock behaviour.
+ASR_WINDOW = min(30.0, max(10.0, float(os.environ.get("JP_ASR_WINDOW", "15"))))
+
 MAX_UPLOAD_BYTES = int(os.environ.get("JP_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
 MAX_AUDIO_SECONDS = float(os.environ.get("JP_MAX_AUDIO_SECONDS", "15"))
 

@@ -84,6 +84,13 @@ needs before it allows microphone access.
 | Length | Mora duration ratios (short ー or っ, stretched short morae). |
 | Overall | 0.6 × pitch + 0.3 × kana + 0.1 × length |
 
+**Latency:** the UI requests `mode=fast`. The pitch and length result comes
+back immediately (~0.1 s), and the Whisper kana check follows via
+`GET /api/score/{job}`. Whisper's encoder cost doesn't depend on the clip
+length, so it runs on a 15 s window instead of the stock 30 s, which roughly
+halves ASR time (`JP_ASR_WINDOW`, 30 = stock). The result footer shows the
+server timings (decode / pitch / asr) and the total round trip.
+
 Feedback is rule-based and returned in both EN and DE.
 
 ## API

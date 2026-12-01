@@ -176,6 +176,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
   display: grid; place-items: center; position: relative;
 }
 .score-ring::before { content: ""; position: absolute; inset: 9px; background: var(--surface); border-radius: 50%; }
+.score-ring.pending { animation: pulse 1.2s ease-in-out infinite; }
 .score-ring span { position: relative; font-size: 1.7rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .subscores { display: grid; gap: .3rem; flex: 1; min-width: 220px; }
 .subscores div { display: grid; grid-template-columns: 4.5rem 1fr 2.5rem; align-items: center; gap: .6rem; font-size: .9rem; }

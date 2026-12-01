@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -43,8 +43,25 @@ def reference(target: Target) -> tuple[Features, list[float], str]:
     return feat, bounds, res.engine
 
 
-def score_audio(wav16k: bytes, text: str, accent: int | None = None, reading: str | None = None,
-                use_asr: bool = True, particle: str | None = "auto") -> dict:
+@dataclass
+class Analysis:
+    """Acoustic part of a scoring pass (fast). The ASR kana check runs
+    separately so the pitch result can be returned immediately."""
+    target: Target
+    x: np.ndarray
+    audio_info: dict
+    morae: list[MoraResult]
+    contour: list
+    detected: dict | None
+    scores: dict
+    engine: str | None
+    alignment: str
+    timings: dict
+    t0: float
+
+
+def analyze(wav16k: bytes, text: str, accent: int | None = None, reading: str | None = None,
+            particle: str | None = "auto") -> Analysis:
     t0 = time.monotonic()
     timings: dict[str, float] = {}
     target = build_target(text, accent, reading, particle)
@@ -67,7 +84,6 @@ def score_audio(wav16k: bytes, text: str, accent: int | None = None, reading: st
     contour: list = []
     detected = None
     scores: dict[str, float | None] = {"overall": None, "pitch": None, "kana": None, "duration": None}
-    kana = None
     engine = None
     alignment = "none"
 
@@ -119,50 +135,76 @@ def score_audio(wav16k: bytes, text: str, accent: int | None = None, reading: st
         n_issues = sum(len(m.issues) for m in morae_out)
         scores["duration"] = round(max(0.0, 100.0 - 34.0 * n_issues), 1)
 
-        # ASR kana check
-        if use_asr and ASR_ENABLED:
-            t2 = time.monotonic()
-            try:
-                hyp = asr.transcribe(x)
-            except Exception as exc:
-                log.warning("ASR failed: %s", exc)
-                hyp = None
-            timings["asr"] = time.monotonic() - t2
-            if hyp is not None:
-                kana = asr.compare_kana([m.kana for m in target.morae], hyp, particle=bool(target.particle))
-                scores["kana"] = kana["score"]
+    return Analysis(target=target, x=x, audio_info=audio_info, morae=morae_out, contour=contour,
+                    detected=detected, scores=scores, engine=engine, alignment=alignment,
+                    timings=timings, t0=t0)
 
-        # Combined score
+
+def wants_asr(a: Analysis) -> bool:
+    return ASR_ENABLED and not a.audio_info["no_speech"]
+
+
+def run_asr(a: Analysis) -> dict | None:
+    """Slow part: Whisper transcript -> mora-level kana comparison."""
+    t2 = time.monotonic()
+    try:
+        hyp = asr.transcribe(a.x)
+    except Exception as exc:
+        log.warning("ASR failed: %s", exc)
+        hyp = None
+    a.timings["asr"] = time.monotonic() - t2
+    if hyp is None:
+        return None
+    return asr.compare_kana([m.kana for m in a.target.morae], hyp, particle=bool(a.target.particle))
+
+
+def build_result(a: Analysis, kana: dict | None = None, pending: bool = False) -> dict:
+    """Assemble the API response. `pending=True` marks a pitch-only result
+    whose kana check is still running."""
+    scores = dict(a.scores)
+    if kana is not None:
+        scores["kana"] = kana["score"]
+    if not a.audio_info["no_speech"] and not pending:
         parts = [(scores["pitch"], 0.6), (scores["kana"], 0.3), (scores["duration"], 0.1)]
         parts = [(v, w) for v, w in parts if v is not None]
         if parts:
             scores["overall"] = round(sum(v * w for v, w in parts) / sum(w for _, w in parts), 1)
 
-    fb = build_feedback(audio=audio_info, target=target, morae=morae_out, detected=detected,
-                        kana=kana, scores=scores)
+    fb = build_feedback(audio=a.audio_info, target=a.target, morae=a.morae, detected=a.detected,
+                        kana=kana, scores=scores, final=not pending)
 
     # Target contour for drawing (semitones, scaled to the learner's range)
-    lv_vals = [m.level for m in morae_out if m.level is not None]
+    lv_vals = [m.level for m in a.morae if m.level is not None]
     if len(lv_vals) >= 2:
         center = float(np.mean(lv_vals))
         span = float(np.clip(np.percentile(lv_vals, 90) - np.percentile(lv_vals, 10), 3.0, 8.0))
     else:
         center, span = 0.0, 4.0
-    target_levels = [round(center + (span / 2 if p == "H" else -span / 2), 2) for p in target.pattern]
+    target_levels = [round(center + (span / 2 if p == "H" else -span / 2), 2) for p in a.target.pattern]
 
-    timings["total"] = time.monotonic() - t0
+    timings = dict(a.timings)
+    timings["total"] = time.monotonic() - a.t0
     return {
-        "target": target.to_dict(),
-        "reference_engine": engine,
-        "alignment": alignment,
-        "audio": audio_info,
+        "target": a.target.to_dict(),
+        "reference_engine": a.engine,
+        "alignment": a.alignment,
+        "audio": a.audio_info,
         "scores": scores,
-        "detected": detected,
-        "morae": [asdict(m) for m in morae_out],
-        "contour": contour,
+        "detected": a.detected,
+        "morae": [asdict(m) for m in a.morae],
+        "contour": a.contour,
         "target_levels": target_levels,
         "kana": kana,
+        "kana_pending": pending,
         "asr_status": asr.status()["status"],
         "feedback": fb,
         "timings": {k: round(v, 3) for k, v in timings.items()},
     }
+
+
+def score_audio(wav16k: bytes, text: str, accent: int | None = None, reading: str | None = None,
+                use_asr: bool = True, particle: str | None = "auto") -> dict:
+    """Complete (synchronous) scoring pass: acoustic analysis + kana check."""
+    a = analyze(wav16k, text, accent, reading, particle)
+    kana = run_asr(a) if use_asr and wants_asr(a) else None
+    return build_result(a, kana)
