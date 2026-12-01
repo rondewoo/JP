@@ -96,6 +96,55 @@
     return p;
   }
   function accentType(n, a) { return a === 0 ? "heiban" : a === 1 ? "atamadaka" : a >= n ? "odaka" : "nakadaka"; }
+
+  // ---- rōmaji (modified Hepburn with macrons: obāsan, bīru, kōkō, kitte, matcha)
+  const ROMA = (() => {
+    const m = {};
+    const rows = {
+      "": "あいうえお", k: "かきくけこ", g: "がぎぐげご", s: "さしすせそ", z: "ざじずぜぞ", t: "たちつてと",
+      d: "だぢづでど", n: "なにぬねの", h: "はひふへほ", b: "ばびぶべぼ", p: "ぱぴぷぺぽ", m: "まみむめも", r: "らりるれろ",
+    };
+    for (const [c, ks] of Object.entries(rows)) [...ks].forEach((k, i) => { m[k] = c + "aiueo"[i]; });
+    Object.assign(m, {
+      し: "shi", ち: "chi", つ: "tsu", ふ: "fu", じ: "ji", ぢ: "ji", づ: "zu",
+      や: "ya", ゆ: "yu", よ: "yo", わ: "wa", ゐ: "i", ゑ: "e", を: "o", ゔ: "vu",
+      ぁ: "a", ぃ: "i", ぅ: "u", ぇ: "e", ぉ: "o", ゃ: "ya", ゅ: "yu", ょ: "yo", ゎ: "wa",
+    });
+    const yoon = { き: "ky", に: "ny", ひ: "hy", み: "my", り: "ry", ぎ: "gy", び: "by", ぴ: "py", し: "sh", ち: "ch", じ: "j", ぢ: "j" };
+    for (const [k, c] of Object.entries(yoon)) { m[k + "ゃ"] = c + "a"; m[k + "ゅ"] = c + "u"; m[k + "ょ"] = c + "o"; }
+    Object.assign(m, { // loanword combinations
+      てぃ: "ti", でぃ: "di", とぅ: "tu", どぅ: "du", ふぁ: "fa", ふぃ: "fi", ふぇ: "fe", ふぉ: "fo",
+      うぃ: "wi", うぇ: "we", うぉ: "wo", しぇ: "she", じぇ: "je", ちぇ: "che", つぁ: "tsa",
+      ゔぁ: "va", ゔぃ: "vi", ゔぇ: "ve", ゔぉ: "vo",
+    });
+    return m;
+  })();
+  const MACRON = { a: "ā", i: "ī", u: "ū", e: "ē", o: "ō" };
+  const macronize = (s) => (MACRON[s.slice(-1)] ? s.slice(0, -1) + MACRON[s.slice(-1)] : s);
+  function romaji(kana) {
+    const morae = splitMorae(toHira(kana || ""));
+    let out = "", gem = false, lastV = "";
+    morae.forEach((mo, i) => {
+      if (mo === "っ") { gem = true; return; }
+      if (mo === "ー") { out = macronize(out); lastV = ""; return; }
+      if (mo === "ん") {
+        out += /^[aiueoy]/.test(ROMA[morae[i + 1]] || "") ? "n'" : "n"; lastV = ""; return;
+      }
+      let r = ROMA[mo] ?? mo;
+      // long vowels written with kana: aa → ā, uu/ou → ū/ō, ee → ē, oo → ō (ii and ei stay)
+      if (!gem && /^[aueo]$/.test(r) &&
+          (r === lastV || (r === "u" && lastV === "o"))) {
+        out = macronize(out); lastV = ""; return;
+      }
+      if (gem) { r = r.startsWith("ch") ? "t" + r : r[0] + r; gem = false; }
+      out += r;
+      lastV = /[aiueo]$/.test(r) ? r.slice(-1) : "";
+    });
+    return out;
+  }
+  // rōmaji for "word + particle", e.g. はし + が → "hashi ga"
+  const romajiPhrase = (base, particle) => romaji(base) + (particle ? " " + romaji(particle) : "");
+  // ---- /rōmaji
   function resolveParticle(particle, n, accent) {
     if (particle === "none") return "";
     if (!particle || particle === "auto") return accent === n && n >= 1 ? "が" : "";
@@ -217,6 +266,7 @@
       },
       el("span", { class: "badge", text: `${t("types")[accentType(v.n, w.accent)]} [${w.accent}]` }),
       el("span", { class: "surface", lang: "ja", text: w.surface }),
+      el("span", { class: "romaji", text: romajiPhrase(w.reading, v.particle) }),
       el("span", { class: "meaning", text: w.meaning[state.lang] || w.meaning.en }),
       patternSVG(v.kana, v.pattern, splitMorae(v.particle).length, { w: 24, h: 46 })));
     });
@@ -244,8 +294,15 @@
       tg.particleText = v.particle;
     }
     $("#targetText").textContent = tg.text + (tg.particleText || "");
+    // Own words/phrases: rōmaji from the backend's word-split *spelling*
+    // (sensei, tōkyō ni ikimasu); pair words: from their reading.
+    const spelling = tg.info?.spelling?.length ? tg.info.spelling.map(toHira) : null;
+    $("#targetRomaji").textContent = spelling
+      ? spelling.map(romaji).join(" ")
+      : romajiPhrase(kana.slice(0, kana.length - pc).join(""), tg.particleText);
+    const sayKana = spelling ? spelling.join("") : kana.join("");
     const meaning = tg.meaning ? ` · ${tg.meaning[state.lang] || tg.meaning.en}` : "";
-    $("#targetMeta").textContent = `${t("saySay")} ${kana.join("")} · ${t("types")[accentType(n, accent)]} [${accent}] · ${n} ${t("morae")}${meaning}`;
+    $("#targetMeta").textContent = `${t("saySay")} ${sayKana} · ${t("types")[accentType(n, accent)]} [${accent}] · ${n} ${t("morae")}${meaning}`;
     $("#targetPattern").replaceChildren(patternSVG(kana, pattern, pc));
   }
   const toHira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -414,7 +471,7 @@
     if (res.kana) {
       heard.append(el("span", { class: "muted", text: t("heard") + ": " }),
         el("span", { class: "jp", lang: "ja", text: res.kana.heard_text || "—" }),
-        el("span", { class: "muted", lang: "ja", text: res.kana.heard_kana ? ` (${toHira(res.kana.heard_kana)})` : "" }));
+        el("span", { class: "muted", lang: "ja", text: res.kana.heard_kana ? ` (${toHira(res.kana.heard_kana)} · ${romaji(res.kana.heard_kana)})` : "" }));
     }
     if (res.detected && res.detected.accent !== res.target.accent && res.detected.margin >= 8) {
       const same = state.pair && !state.target.custom

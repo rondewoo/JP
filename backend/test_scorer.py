@@ -115,6 +115,14 @@ def test_kana_utils():
     assert normalize_long_vowels(split_morae("とうきょう")) == ["ト", "ー", "キョ", "ー"]
 
 
+def test_spelling_words_for_romaji():
+    assert build_target("東京に行きます").spelling == ["トウキョウ", "ニ", "イキマス"]
+    assert build_target("先生").spelling == ["センセイ"]              # spelling, not センセー
+    assert build_target("学生です").spelling == ["ガクセイ", "デス"]
+    assert build_target("私は学校へ行った").spelling == ["ワタシ", "ワ", "ガッコウ", "エ", "イッタ"]
+    assert build_target("橋", 2, "はし").spelling == ["ハシ", "ガ"]
+
+
 def test_minimal_pairs_json_valid():
     data = json.loads(MINIMAL_PAIRS_PATH.read_text(encoding="utf-8"))
     n = 0
@@ -298,8 +306,10 @@ def test_ui_proxy_single_origin():
     from app.main import app
 
     api_port, ui_port = free_port(), free_port()
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=api_port, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
+    # loop="asyncio": plain asyncio shuts down cleanly from a worker thread.
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=api_port, log_level="warning", loop="asyncio"))
+    api_thread = threading.Thread(target=server.run, daemon=True)
+    api_thread.start()
 
     spec = importlib.util.spec_from_file_location("serve", Path(__file__).resolve().parent.parent / "frontend" / "serve.py")
     serve = importlib.util.module_from_spec(spec)
@@ -307,7 +317,8 @@ def test_ui_proxy_single_origin():
     serve.Handler.upstream = urlsplit(f"http://127.0.0.1:{api_port}")
     os.environ["JP_UI_QUIET"] = "1"
     ui = serve.make_server("127.0.0.1", ui_port)
-    threading.Thread(target=ui.serve_forever, daemon=True).start()
+    ui_thread = threading.Thread(target=ui.serve_forever, daemon=True)
+    ui_thread.start()
     try:
         base = f"http://127.0.0.1:{ui_port}"
         for _ in range(100):
@@ -346,8 +357,14 @@ def test_ui_proxy_single_origin():
         except urllib.error.HTTPError as e:
             assert e.code == 502
     finally:
+        # Stop both servers and wait for their threads; leaving uvicorn's event
+        # loop running into interpreter shutdown can segfault (exit code 139).
         ui.shutdown()
+        ui.server_close()
+        ui_thread.join(timeout=10)
         server.should_exit = True
+        api_thread.join(timeout=10)
+        assert not api_thread.is_alive() and not ui_thread.is_alive()
 
 
 if __name__ == "__main__":

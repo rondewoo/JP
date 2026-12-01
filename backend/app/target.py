@@ -96,6 +96,35 @@ def kana_reading(text: str) -> str:
     return only_kana(pyopenjtalk.g2p(text, kana=True))
 
 
+# Copula forms are written as separate words in Hepburn (gakusei desu).
+_COPULA = {"デス", "ダ", "デシタ", "ダッタ", "デショウ", "ダロウ", "デシ", "ダッ"}
+
+
+def spelled_words(text: str) -> list[str]:
+    """Kana *spelling* of `text` grouped into Hepburn-style words, for
+    rōmaji/display: 東京に行きます → [トウキョウ, ニ, イキマス].
+
+    Uses the dictionary reading (センセイ, not the pronunciation センセー);
+    particles use their pronunciation (は → ワ, へ → エ). Auxiliaries,
+    conjunctive particles and suffixes attach to the preceding word."""
+    groups: list[str] = []
+    for node in pyopenjtalk.run_frontend(unicodedata.normalize("NFKC", text)):
+        pos, g1 = node.get("pos", ""), node.get("pos_group1", "")
+        kana = only_kana(node["pron"] if pos == "助詞" else node["read"])
+        if not kana:
+            continue
+        attach = bool(groups) and (
+            (pos == "助動詞" and kana not in _COPULA)
+            or (pos == "助詞" and g1 == "接続助詞")
+            or (pos == "名詞" and g1 == "接尾")
+        )
+        if attach:
+            groups[-1] += kana
+        else:
+            groups.append(kana)
+    return groups
+
+
 # --------------------------------------------------------------------------
 # Accent patterns
 # --------------------------------------------------------------------------
@@ -152,6 +181,7 @@ class Target:
     particle: str | None
     morae: list[Mora] = field(default_factory=list)
     phrases: list[dict] = field(default_factory=list)  # [{start, length, accent}]
+    spelling: list[str] = field(default_factory=list)  # kana spelling by word (incl. particle), for rōmaji
     accent_source: str = "pyopenjtalk"  # or "override"
 
     @property
@@ -289,6 +319,7 @@ def build_target(text: str, accent: int | None = None, reading: str | None = Non
         accent_type=accent_type(first["length"], first["accent"]),
         word_morae=word_n,
         particle=particle,
+        spelling=spelled_words(src) + ([hira_to_kata(particle)] if particle else []),
         morae=morae,
         phrases=phrases,
         accent_source=source,
